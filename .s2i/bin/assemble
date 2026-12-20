@@ -1,0 +1,26 @@
+#!/bin/bash
+set -e
+
+echo "========================================================"
+echo "---> [Custom S2I Assemble] 正在执行仓库自定义的组装脚本!"
+echo "---> Git Commit : ${OPENSHIFT_BUILD_COMMIT:-unknown}"
+echo "---> Build Name : ${OPENSHIFT_BUILD_NAME:-unknown}"
+echo "========================================================"
+
+# 1. 进入 S2I 引擎自动挂载的源码目录
+cd /tmp/src
+
+# 2. 准备注入变量
+BUILD_TIME=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+COMMIT_ID=${OPENSHIFT_BUILD_COMMIT:-unknown}
+BUILD_ID=${OPENSHIFT_BUILD_NAME:-unknown}
+
+# 3. 执行 Go 编译，并把元数据打进二进制文件，输出到官方 run 脚本约定的 /opt/app-root/gobinary
+go build -v \
+  -ldflags "-s -w -X 'main.GitCommit=${COMMIT_ID}' -X 'main.BuildName=${BUILD_ID}' -X 'main.BuildTime=${BUILD_TIME}'" \
+  -o /opt/app-root/gobinary .
+
+# 4. 确保非 root 随机 UID 具备执行权限（OpenShift 安全基线最佳实践）
+chmod 755 /opt/app-root/gobinary
+
+echo "---> [Custom S2I Assemble] 自定义编译与元数据注入成功完成！"
